@@ -1,0 +1,58 @@
+# docker-compose.yml (estrutura inicial)
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: leads_db
+      POSTGRES_USER: leadscraper
+      POSTGRES_PASSWORD: sua_senha_aqui
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks:
+      - scraper_network
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    networks:
+      - scraper_network
+
+  scraper:
+    build: ./scraper
+    depends_on:
+      - postgres
+      - redis
+    environment:
+      DATABASE_URL: postgresql://leadscraper:sua_senha_aqui@postgres:5432/leads_db
+      REDIS_URL: redis://redis:6379
+    volumes:
+      - ./scraper:/app
+      - ./data:/data
+    networks:
+      - scraper_network
+    command: python main.py
+
+  validator:
+    build: ./validator
+    depends_on:
+      - postgres
+      - redis
+    environment:
+      DATABASE_URL: postgresql://leadscraper:sua_senha_aqui@postgres:5432/leads_db
+    volumes:
+      - ./validator:/app
+    networks:
+      - scraper_network
+    command: python validator.py
+
+volumes:
+  postgres_data:
+
+networks:
+  scraper_network:
+    driver: bridge
